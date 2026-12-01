@@ -6,7 +6,7 @@ import { FONTS_DIR, TEST_FONT_DIR } from './constants';
 import { applyBtn } from './dom';
 import type { FontSlot } from './types';
 
-export const SLOT_KEYS = ['hans', 'hant', 'en', 'mono', 'emoji'] as const;
+export const SLOT_KEYS = ['hans', 'hant', 'ja', 'ko', 'en', 'mono', 'emoji'] as const;
 export type SlotKey = (typeof SLOT_KEYS)[number];
 
 export const slots: Record<SlotKey, FontSlot> = {
@@ -19,6 +19,18 @@ export const slots: Record<SlotKey, FontSlot> = {
   hant: {
     key: 'hant',
     title: '中文繁体',
+    path: null,
+    fileName: '',
+  },
+  ja: {
+    key: 'ja',
+    title: '日文字形',
+    path: null,
+    fileName: '',
+  },
+  ko: {
+    key: 'ko',
+    title: '韩文字形',
     path: null,
     fileName: '',
   },
@@ -70,6 +82,8 @@ function pickFontFor(key: SlotKey): void {
 function slotPlaceholder(slot: FontSlot): string {
   if (slot.path) return slot.fileName;
   if (slot.key === 'hans') return '未选择字体文件';
+  if (slot.key === 'ja') return '未选择，使用内置 Noto Sans JP (100–900)';
+  if (slot.key === 'ko') return '未选择，使用内置 Noto Sans KR (100–900)';
   if (slots.hans.path) {
     if (slot.key === 'mono') return '未选择，保持系统等宽字体';
     if (slot.key === 'emoji') return '未选择，保持系统 Emoji';

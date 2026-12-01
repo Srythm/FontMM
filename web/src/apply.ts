@@ -4,6 +4,7 @@ import { applyWghtOverride, getSelectedWghtMode, writeWghtMode } from './wght';
 import { invalidateTestFonts } from './testFonts';
 import { applyBtn } from './dom';
 import { FONTS_DIR } from './constants';
+import { ensureFontsCopy } from './fontFiles';
 
 const logDialog = document.getElementById('log-dialog') as any;
 const logContent = document.getElementById('log-content')!;
@@ -39,12 +40,14 @@ async function apply() {
       await exec(`rm -f ${shellQuote(`${FONTS_DIR}/hant.ttf`)}`);
     }
 
-    if (slots.en.path) {
-      if (slots.en.path !== `${FONTS_DIR}/en.ttf`) {
-        await copyFont(slots.en.path, `${FONTS_DIR}/en.ttf`);
+    for (const key of ['ja', 'ko', 'en'] as const) {
+      const { path } = slots[key];
+      const destination = `${FONTS_DIR}/${key}.ttf`;
+      if (!path) {
+        await exec(`rm -f ${shellQuote(destination)}`);
+      } else if (path !== destination) {
+        await copyFont(path, destination);
       }
-    } else {
-      await exec(`rm -f ${shellQuote(`${FONTS_DIR}/en.ttf`)}`);
     }
 
     if (slots.mono.path) {
@@ -72,6 +75,7 @@ async function apply() {
     }
     toast('字体已应用，重启后生效');
     // 字体已变化: 下次进入测试页时重新加载
+    await ensureFontsCopy();
     invalidateTestFonts();
   } catch (e) {
     toast(`应用失败: ${String(e)}`);

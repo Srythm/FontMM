@@ -2,7 +2,8 @@
 # shellcheck shell=ash
 # FontMM apply.sh — 应用字体: 把 FONTS/ 里的字体安装到 system/fonts
 # 用法: apply.sh [模块目录]   默认 /data/adb/modules/FontMM
-# 回退逻辑: hant/en 缺失时回退到 hans; mono/emoji 缺失时恢复系统原字体
+# 回退逻辑: hant/en 缺失时回退到 hans; ja/ko 缺失时使用模块内置的
+#           Noto Sans JP/KR (wght 100-900); mono/emoji 缺失时恢复系统原字体
 MODDIR="${1:-/data/adb/modules/FontMM}"
 FONTS_DIR="$MODDIR/FONTS"
 SYS_FONT_DIR="$MODDIR/system/fonts"
@@ -110,6 +111,49 @@ else
     echo "[-] 未设置繁体, 回退使用简体"
     install_from "$FONTS_DIR/hans.ttf" "$hant_fonts"
 fi
+
+# 日文/韩文槽位: fonts.xml 里已声明 lang="ja" / lang="ko" 的家族, 指向
+# SysSans-Jpan-Regular.ttf / SysSans-Kore-Regular.ttf。
+# 默认装入模块内置的 Noto Sans JP / Noto Sans KR 可变字体 (wght 100-900)。
+# 系统自带的 Noto Sans CJK JP/KR (NotoSansCJK-Regular.ttc) 的 wght 只有 400-900,
+# 细体/特细 (100-300) 会缺失, 所以这里用完整字重范围的内置字体兜底。
+# 用户选了 FONTS/ja.ttf 或 ko.ttf 时改用用户的字体; 首次覆盖内置字体前先备份到
+# backup/, 清除槽位时自动恢复内置字体。
+install_slot_font() {
+    local slot="$1" target="$2" label="$3"
+    local src="$FONTS_DIR/$slot.ttf"
+    local dst="$SYS_FONT_DIR/$target"
+    local bak="$MODDIR/backup/$target"
+
+    if [ ! -f "$src" ]; then
+        if [ -f "$bak" ]; then
+            echo "[-] 未设置$label, 恢复内置字体"
+            cp -f "$bak" "$dst" || echo "[!] 恢复内置$label字体失败"
+        elif [ -f "$dst" ]; then
+            echo "[-] 未设置$label, 使用内置字体"
+        else
+            echo "[!] 未设置$label且缺少内置字体, 将回退系统 Noto Sans CJK"
+        fi
+        return 0
+    fi
+
+    # 覆盖前备份内置字体 (只备份一次, 之后清除槽位时用它恢复)
+    if [ -f "$dst" ] && [ ! -f "$bak" ]; then
+        mkdir -p "$MODDIR/backup"
+        cp -f "$dst" "$bak" || echo "[!] 备份内置$label字体失败"
+    fi
+    cp -f "$src" "$dst" || {
+        echo "[✗] 复制 $target 失败"
+        exit 1
+    }
+    echo "[*] 安装: $target"
+}
+
+echo "[*] 处理日文字体..."
+install_slot_font ja SysSans-Jpan-Regular.ttf 日文
+
+echo "[*] 处理韩文字体..."
+install_slot_font ko SysSans-Kore-Regular.ttf 韩文
 
 # 英文槽位: 若 en.ttf 自带 CJK 字形需先子集化 (issue #10)
 # fonts.xml 中 sans-serif / sys-sans-en 排在 zh-Hans / zh-Hant 之前, 因此 en.ttf

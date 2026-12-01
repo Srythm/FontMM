@@ -70,9 +70,13 @@
 | --------------- | -------- | ---------------------- |
 | **中文简体**    | **必选** | 无法应用               |
 | **中文繁体**    | 可选     | 自动使用简体           |
+| **日文字形**    | 可选     | 内置 Noto Sans JP      |
+| **韩文字形**    | 可选     | 内置 Noto Sans KR      |
 | **英文 & 数字** | 可选     | 自动使用简体           |
 | **等宽字体**    | 可选     | 不覆盖系统等宽字体     |
 | **Emoji 表情**  | 可选     | 使用系统默认 Emoji     |
+
+内置 Noto Sans JP 和 KR 支持 100–900 字重，并移除了 26 个默认以 Emoji 呈现的字符映射，交由 Emoji 字体回退。自选日韩字体会保留其字符映射。两套内置字体衍生自 [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) 和 [Noto Sans KR](https://github.com/google/fonts/tree/main/ofl/notosanskr)，随模块附带 [SIL OFL 1.1](./src/system/fonts/LICENSE-OFL-Noto-Sans-JP-KR)。
 
 > **关于「英文 & 数字」槽位**：若所选字体本身自带中文字形（例如某些中文字体的英文版、或包含 CJK 的西文字体），应用时会**自动裁剪成纯拉丁子集**。系统字体配置里西文排在中文之前，不裁剪的话它自带的汉字会盖掉你选的中文字体，表现为"中文没换干净"。裁剪只影响西文槽位，中文字体不做处理，且会完整保留可变字体特性（字重轴不受影响）。
 

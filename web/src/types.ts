@@ -1,5 +1,5 @@
 export interface FontSlot {
-  key: 'hans' | 'hant' | 'en' | 'mono' | 'emoji';
+  key: 'hans' | 'hant' | 'ja' | 'ko' | 'en' | 'mono' | 'emoji';
   title: string;
   path: string | null;
   fileName: string;

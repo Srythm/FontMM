@@ -1496,6 +1496,74 @@
         </font>
     </family>
     <!-- #endif /* OPLUS_FEATURE_FONT_FLIP */ -->
+    <!-- FontMM: 日文字形 (ja) 由 FONTS/ja.ttf 提供; 未设置时使用模块内置的 Noto Sans JP 可变字体 (wght 100-900) -->
+    <family lang="ja">
+        <font weight="100" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="100"/>
+        </font>
+        <font weight="200" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="200"/>
+        </font>
+        <font weight="300" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="300"/>
+        </font>
+        <font weight="400" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="400"/>
+        </font>
+        <font weight="400" style="normal" fallbackFor="serif">SysSans-Jpan-Regular.ttf</font>
+        <font weight="500" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="500"/>
+        </font>
+        <font weight="600" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="600"/>
+        </font>
+        <font weight="700" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="700"/>
+        </font>
+        <font weight="800" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="800"/>
+        </font>
+        <font weight="900" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="900"/>
+        </font>
+        <font weight="1000" style="normal">SysSans-Jpan-Regular.ttf
+            <axis tag="wght" stylevalue="1000"/>
+        </font>
+    </family>
+    <!-- FontMM: 韩文字形 (ko) 由 FONTS/ko.ttf 提供; 未设置时使用模块内置的 Noto Sans KR 可变字体 (wght 100-900) -->
+    <family lang="ko">
+        <font weight="100" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="100"/>
+        </font>
+        <font weight="200" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="200"/>
+        </font>
+        <font weight="300" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="300"/>
+        </font>
+        <font weight="400" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="400"/>
+        </font>
+        <font weight="400" style="normal" fallbackFor="serif">SysSans-Kore-Regular.ttf</font>
+        <font weight="500" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="500"/>
+        </font>
+        <font weight="600" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="600"/>
+        </font>
+        <font weight="700" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="700"/>
+        </font>
+        <font weight="800" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="800"/>
+        </font>
+        <font weight="900" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="900"/>
+        </font>
+        <font weight="1000" style="normal">SysSans-Kore-Regular.ttf
+            <axis tag="wght" stylevalue="1000"/>
+        </font>
+    </family>
     <family lang="ja">
         <font weight="100" style="normal" index="0" postScriptName="NotoSansCJKJP-Regular">
             NotoSansCJK-Regular.ttc

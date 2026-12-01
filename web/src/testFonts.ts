@@ -5,13 +5,16 @@ import type { FontSlot } from './types';
 const testStatusText = document.getElementById('test-status-text')!;
 const testContent = document.getElementById('test-content')!;
 
-type TestSlot = 'hans' | 'hant' | 'en';
+type TestSlot = 'hans' | 'hant' | 'ja' | 'ko' | 'en';
 
 const TEST_FONTS: { slot: TestSlot; file: string; family: string }[] = [
   { slot: 'hans', file: 'hans.ttf', family: 'FontMM-Hans' },
   { slot: 'hant', file: 'hant.ttf', family: 'FontMM-Hant' },
+  { slot: 'ja', file: 'ja.ttf', family: 'FontMM-Ja' },
+  { slot: 'ko', file: 'ko.ttf', family: 'FontMM-Ko' },
   { slot: 'en', file: 'en.ttf', family: 'FontMM-En' },
 ];
+const registeredFonts = new Set<FontFace>();
 
 async function registerFont(family: string, file: string): Promise<boolean> {
   try {
@@ -20,6 +23,7 @@ async function registerFont(family: string, file: string): Promise<boolean> {
     const font = new FontFace(family, `url('fonts-test/${file}')`, { weight: '100 900' });
     await font.load();
     document.fonts.add(font);
+    registeredFonts.add(font);
     return true;
   } catch {
     return false;
@@ -31,6 +35,8 @@ let testLoaded = false;
 
 // 字体已变化: 下次进入测试页时重新加载
 export function invalidateTestFonts(): void {
+  for (const font of registeredFonts) document.fonts.delete(font);
+  registeredFonts.clear();
   testLoaded = false;
 }
 
@@ -74,6 +80,8 @@ export async function loadTestFonts(): Promise<void> {
     'en-tag',
     hasFont('en') ? slotLabel('en') : hansLabel ? `回退 ${hansLabel}` : '未设置, 使用系统字体',
   );
+  setTag('ja-tag', hasFont('ja') ? slotLabel('ja') : '未设置，系统配置使用内置 Noto Sans JP');
+  setTag('ko-tag', hasFont('ko') ? slotLabel('ko') : '未设置，系统配置使用内置 Noto Sans KR');
   setTag('weight-tag', `使用 ${hansLabel ?? '系统字体'}`);
   // 可变字体提示: 若所选字体为可变字体, 显示 wght 轴范围
   const varSlot: FontSlot | null = slots.hans.isVariable ? slots.hans : null;
@@ -89,6 +97,8 @@ export async function loadTestFonts(): Promise<void> {
   setFamily('test-hans', hans, 'sans-serif');
   setFamily('test-hant', hant, `'${hans}', sans-serif`);
   setFamily('test-en', en, `'${hans}', sans-serif`);
+  setFamily('test-ja', loaded.get('ja') ? 'FontMM-Ja' : 'sans-serif', 'sans-serif');
+  setFamily('test-ko', loaded.get('ko') ? 'FontMM-Ko' : 'sans-serif', 'sans-serif');
   // 字重 / 可变字体测试: 用完整 fallback 链渲染 (Hans → Hant → En 按用户选择顺序,
   // 浏览器逐字形回退, 所见即所得地体现系统真实 fallback)
   const fallbackChain = [...new Set([hans, hant, en])].map((f) => `'${f}'`).join(', ');
@@ -162,7 +172,7 @@ sizeSlider?.addEventListener('input', (e: Event) => {
   if (varPreview) varPreview.style.fontSize = `${value}px`;
 });
 
-// 点击可编辑测试卡片 (简体/繁体/英文) 修改测试文本
+// 点击可编辑测试卡片修改测试文本
 let editTargetId: string | null = null;
 const editDialog = document.getElementById('edit-text-dialog') as any;
 const editInput = document.getElementById('edit-text-input') as any;
