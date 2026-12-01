@@ -1,43 +1,108 @@
-import { slots } from './slots';
+import { getSelectedMultiWeights, isSlotConfigured, slots } from './slots';
 import { listFontsDir } from './fontFiles';
-import type { FontSlot } from './types';
+import { MULTI_WEIGHTS } from './constants';
+import { nearestWeight } from './fontsXml';
+import type { FontSlot, MultiSlotKey, WeightLevel } from './types';
 
 const testStatusText = document.getElementById('test-status-text')!;
 const testContent = document.getElementById('test-content')!;
 
-type TestSlot = 'hans' | 'hant' | 'ja' | 'ko' | 'en';
+type TestSlot = MultiSlotKey | 'ja' | 'ko';
 
-const TEST_FONTS: { slot: TestSlot; file: string; family: string }[] = [
-  { slot: 'hans', file: 'hans.ttf', family: 'FontMM-Hans' },
-  { slot: 'hant', file: 'hant.ttf', family: 'FontMM-Hant' },
-  { slot: 'ja', file: 'ja.ttf', family: 'FontMM-Ja' },
-  { slot: 'ko', file: 'ko.ttf', family: 'FontMM-Ko' },
-  { slot: 'en', file: 'en.ttf', family: 'FontMM-En' },
-];
-const registeredFonts = new Set<FontFace>();
+const TEST_FAMILIES: Record<TestSlot, string> = {
+  hans: 'FontMM-Hans',
+  hant: 'FontMM-Hant',
+  ja: 'FontMM-Ja',
+  ko: 'FontMM-Ko',
+  en: 'FontMM-En',
+};
 
-async function registerFont(family: string, file: string): Promise<boolean> {
+// 记录已注册进 document.fonts 的 FontFace, 刷新时先清理避免旧字重描述符残留
+const registeredFaces: FontFace[] = [];
+
+function clearRegisteredFaces(): void {
+  for (const face of registeredFaces) {
+    document.fonts.delete(face);
+  }
+  registeredFaces.length = 0;
+}
+
+async function registerFont(
+  family: string,
+  file: string,
+  weightRange = '100 900',
+): Promise<boolean> {
   try {
-    // 声明完整字重范围: 否则 FontFace 默认只覆盖 weight 400,
-    // CSS font-weight 100-900 将无法匹配到该字体 (真机表现: 100-400 无变化)
-    const font = new FontFace(family, `url('fonts-test/${file}')`, { weight: '100 900' });
+    const font = new FontFace(family, `url('fonts-test/${file}')`, { weight: weightRange });
     await font.load();
     document.fonts.add(font);
-    registeredFonts.add(font);
+    registeredFaces.push(font);
     return true;
   } catch {
     return false;
   }
 }
 
-// 测试页字体只加载一次 (进入时), 应用新字体后重置, 避免每次进入重复加载
+// 为多字重槽位按连续权重区间注册 FontFace (相同目标字体文件合并为一个区间, 只加载一次)
+async function registerMultiSlotFonts(
+  family: string,
+  slotKey: MultiSlotKey,
+  availWeights: WeightLevel[],
+  availableFiles: string[],
+): Promise<boolean> {
+  const usable = availWeights.filter((w) => availableFiles.includes(`multi-${slotKey}-${w}.ttf`));
+  if (usable.length === 0) return false;
+
+  // 按最接近匹配将 100..900 归并到连续字重区间
+  const segments: { sourceW: WeightLevel; minW: number; maxW: number }[] = [];
+  for (const w of MULTI_WEIGHTS) {
+    const target = nearestWeight(usable, w) as WeightLevel;
+    const prev = segments[segments.length - 1];
+    if (prev && prev.sourceW === target) {
+      prev.maxW = w;
+    } else {
+      segments.push({ sourceW: target, minW: w, maxW: w });
+    }
+  }
+
+  let anyLoaded = false;
+  for (const seg of segments) {
+    const descriptor = seg.minW === seg.maxW ? String(seg.minW) : `${seg.minW} ${seg.maxW}`;
+    const ok = await registerFont(family, `multi-${slotKey}-${seg.sourceW}.ttf`, descriptor);
+    if (ok) anyLoaded = true;
+  }
+  return anyLoaded;
+}
+
+// 测试页字体只加载一次 (进入时), 槽位或模式变化后重置
 let testLoaded = false;
 
-// 字体已变化: 下次进入测试页时重新加载
 export function invalidateTestFonts(): void {
-  for (const font of registeredFonts) document.fonts.delete(font);
-  registeredFonts.clear();
   testLoaded = false;
+}
+
+document.addEventListener('fonts-changed', () => invalidateTestFonts());
+
+function describeSlot(key: TestSlot): string {
+  const slot = slots[key];
+  if (slot.mode === 'multi') {
+    const ws = getSelectedMultiWeights(slot);
+    if (ws.length === 0) return '';
+    const regName = slot.multiWeights?.[nearestWeight(ws, 400) as WeightLevel]?.fileName ?? '';
+    return regName ? `多字重 ${ws.length} 档 · ${regName}` : `多字重 ${ws.length} 档`;
+  }
+  return slot.path ? slot.fileName : '';
+}
+
+async function loadSlotFamily(key: TestSlot, availableFiles: string[]): Promise<boolean> {
+  const slot = slots[key];
+  const family = TEST_FAMILIES[key];
+  if (key !== 'ja' && key !== 'ko' && slot.mode === 'multi') {
+    const ws = getSelectedMultiWeights(slot);
+    return ws.length > 0 ? registerMultiSlotFonts(family, key, ws, availableFiles) : false;
+  }
+  const file = `${key}.ttf`;
+  return slot.path && availableFiles.includes(file) ? registerFont(family, file) : false;
 }
 
 export async function loadTestFonts(): Promise<void> {
@@ -45,46 +110,36 @@ export async function loadTestFonts(): Promise<void> {
   testContent.hidden = true;
   testStatusText.textContent = '正在加载字体...';
 
-  // 字体已在 WebUI 打开时复制到 fonts-test, 此处直接读取
+  clearRegisteredFaces();
   const available = await listFontsDir();
 
-  // 注册字体, 记录每个槽位是否加载成功
   const loaded = new Map<TestSlot, boolean>();
-  for (const tf of TEST_FONTS) {
-    loaded.set(
-      tf.slot,
-      available.includes(tf.file) ? await registerFont(tf.family, tf.file) : false,
-    );
+  for (const key of ['hans', 'hant', 'ja', 'ko', 'en'] as const) {
+    loaded.set(key, await loadSlotFamily(key, available));
   }
 
-  // fallback 逻辑: hant/en 缺失回退 hans
-  const hans = loaded.get('hans') ? 'FontMM-Hans' : 'sans-serif';
-  const hant = loaded.get('hant') ? 'FontMM-Hant' : hans;
-  const en = loaded.get('en') ? 'FontMM-En' : hans;
+  // fallback 逻辑: hant/en 当前模式未配置时回退 hans
+  const hans = loaded.get('hans') ? TEST_FAMILIES.hans : 'sans-serif';
+  const hant = loaded.get('hant') ? TEST_FAMILIES.hant : hans;
+  const en = loaded.get('en') ? TEST_FAMILIES.en : hans;
 
-  // 显示字体名称 (解析出的 family name; 未解析到时为文件名)
-  const slotLabel = (key: TestSlot): string => slots[key].fileName;
-  const hasFont = (key: TestSlot): boolean => available.includes(`${key}.ttf`);
-  const hansLabel = hasFont('hans') ? slotLabel('hans') : null;
+  const hansLabel = isSlotConfigured(slots.hans) ? describeSlot('hans') : null;
+  const hantLabel = isSlotConfigured(slots.hant) ? describeSlot('hant') : null;
+  const enLabel = isSlotConfigured(slots.en) ? describeSlot('en') : null;
 
   const setTag = (id: string, text: string) => {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
   };
-  setTag('hans-tag', hasFont('hans') ? slotLabel('hans') : '未设置, 使用系统字体');
-  setTag(
-    'hant-tag',
-    hasFont('hant') ? slotLabel('hant') : hansLabel ? `回退 ${hansLabel}` : '未设置, 使用系统字体',
-  );
-  setTag(
-    'en-tag',
-    hasFont('en') ? slotLabel('en') : hansLabel ? `回退 ${hansLabel}` : '未设置, 使用系统字体',
-  );
-  setTag('ja-tag', hasFont('ja') ? slotLabel('ja') : '未设置，系统配置使用内置 Noto Sans JP');
-  setTag('ko-tag', hasFont('ko') ? slotLabel('ko') : '未设置，系统配置使用内置 Noto Sans KR');
+  setTag('hans-tag', hansLabel || '未设置, 使用系统字体');
+  setTag('hant-tag', hantLabel || (hansLabel ? `回退 ${hansLabel}` : '未设置, 使用系统字体'));
+  setTag('en-tag', enLabel || (hansLabel ? `回退 ${hansLabel}` : '未设置, 使用系统字体'));
+  setTag('ja-tag', describeSlot('ja') || '未设置，系统配置使用内置 Noto Sans JP');
+  setTag('ko-tag', describeSlot('ko') || '未设置，系统配置使用内置 Noto Sans KR');
   setTag('weight-tag', `使用 ${hansLabel ?? '系统字体'}`);
-  // 可变字体提示: 若所选字体为可变字体, 显示 wght 轴范围
-  const varSlot: FontSlot | null = slots.hans.isVariable ? slots.hans : null;
+
+  const varSlot: FontSlot | null =
+    slots.hans.mode === 'single' && slots.hans.isVariable ? slots.hans : null;
   setTag(
     'var-tag',
     `使用 ${hansLabel ?? '系统字体'}${varSlot?.wghtRange ? ` (可变字体 wght ${varSlot.wghtRange})` : ''}`,
@@ -97,10 +152,9 @@ export async function loadTestFonts(): Promise<void> {
   setFamily('test-hans', hans, 'sans-serif');
   setFamily('test-hant', hant, `'${hans}', sans-serif`);
   setFamily('test-en', en, `'${hans}', sans-serif`);
-  setFamily('test-ja', loaded.get('ja') ? 'FontMM-Ja' : 'sans-serif', 'sans-serif');
-  setFamily('test-ko', loaded.get('ko') ? 'FontMM-Ko' : 'sans-serif', 'sans-serif');
-  // 字重 / 可变字体测试: 用完整 fallback 链渲染 (Hans → Hant → En 按用户选择顺序,
-  // 浏览器逐字形回退, 所见即所得地体现系统真实 fallback)
+  setFamily('test-ja', loaded.get('ja') ? TEST_FAMILIES.ja : 'sans-serif', 'sans-serif');
+  setFamily('test-ko', loaded.get('ko') ? TEST_FAMILIES.ko : 'sans-serif', 'sans-serif');
+
   const fallbackChain = [...new Set([hans, hant, en])].map((f) => `'${f}'`).join(', ');
   const fullChain = `${fallbackChain}, sans-serif`;
   document.querySelectorAll<HTMLElement>('.test-w-text').forEach((el) => {
@@ -108,12 +162,12 @@ export async function loadTestFonts(): Promise<void> {
   });
   const vp = document.getElementById('test-var-preview');
   if (vp) vp.style.fontFamily = fullChain;
-  applyWght(400); // 与滑条初始值保持一致
+  applyWght(400);
 
-  testStatusText.textContent =
-    available.length === 0
-      ? '未找到已设置的字体 (FONTS 为空), 当前使用系统字体预览'
-      : '字体已加载, 下方为预览效果 (按 fallback 逻辑)';
+  const hasAny = available.length > 0 && isSlotConfigured(slots.hans);
+  testStatusText.textContent = hasAny
+    ? '字体已加载, 下方为预览效果 (按实际模式与 fallback 逻辑)'
+    : '未找到已设置的字体 (FONTS 为空), 当前使用系统字体预览';
   testContent.hidden = false;
   testLoaded = true;
 }
@@ -138,7 +192,9 @@ const varPreview = document.getElementById('test-var-preview') as HTMLElement | 
 
 let wghtTimer: number | undefined;
 function applyWght(weight: number) {
-  if (varPreview) varPreview.style.fontVariationSettings = `'wght' ${weight}`;
+  if (!varPreview) return;
+  varPreview.style.fontVariationSettings = `'wght' ${weight}`;
+  varPreview.style.fontWeight = String(Math.round(weight / 100) * 100);
 }
 
 function updateVarPreview(weight: number) {
@@ -172,7 +228,7 @@ sizeSlider?.addEventListener('input', (e: Event) => {
   if (varPreview) varPreview.style.fontSize = `${value}px`;
 });
 
-// 点击可编辑测试卡片修改测试文本
+// 点击可编辑测试卡片 (简体/繁体/英文) 修改测试文本
 let editTargetId: string | null = null;
 const editDialog = document.getElementById('edit-text-dialog') as any;
 const editInput = document.getElementById('edit-text-input') as any;
