@@ -4,4 +4,4 @@ version=26.8.0-beta.10-jako
 versionCode=26080010
 author=Yule
 description=ColorOS 16 字体模块模板 (含日韩字形 ja/ko)
-updateJson=https://raw.githubusercontent.com/YuleBest/FontMM/main/update.json
+updateJson=https://raw.githubusercontent.com/Srythm/FontMM/refs/heads/codex/fontmm-jako/update.json
